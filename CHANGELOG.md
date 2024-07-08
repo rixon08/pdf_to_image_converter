@@ -1,3 +1,5 @@
-## 0.0.1
+## [0.0.1] 
 
-* TODO: Describe initial release.
+- Initial release of `pdf_to_image_converter` package.
+- Added PDF to image conversion functionality.
+- Added image saving to gallery feature.
