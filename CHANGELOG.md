@@ -1,5 +1,6 @@
-## [0.0.1] 
+## [0.0.2] - 2024-07-21
+### Added
+- Added `onSave` callback in `saveImage` method to notify about save status.
 
-- Initial release of `pdf_to_image_converter` package.
-- Added PDF to image conversion functionality.
-- Added image saving to gallery feature.
+### Fixed
+- Fixed issue with rendering specific PDF pages.
