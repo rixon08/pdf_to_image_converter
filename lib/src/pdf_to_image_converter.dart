@@ -150,7 +150,7 @@ class PdfImageConverter {
     await _pdf!.open();
     _open = true;
     _pageCount = await _pdf!.getPageCount();
-    
+
     // Extract basic metadata
     _metadata = PdfMetadata(
       pageCount: _pageCount!,
@@ -196,17 +196,18 @@ class PdfImageConverter {
   }) async {
     final effectiveScale = scale ?? quality.scale;
     _size = await _pdf!.getPageSize(pageIndex: pageIndex);
-    
+
     // Adjust dimensions for rotation
     double width = _size!.width.toDouble();
     double height = _size!.height.toDouble();
-    if (rotation == PageRotation.rotate90 || rotation == PageRotation.rotate270) {
+    if (rotation == PageRotation.rotate90 ||
+        rotation == PageRotation.rotate270) {
       // Swap width and height for 90 and 270 degree rotations
       final temp = width;
       width = height;
       height = temp;
     }
-    
+
     final renderedImage = await _pdf!.renderPage(
       pageIndex: pageIndex,
       background: background,
@@ -305,7 +306,7 @@ class PdfImageConverter {
 
     final List<Uint8List?> images = [];
     final total = endPage - startPage + 1;
-    
+
     for (int i = startPage; i <= endPage; i++) {
       if (cancellationToken?.isCancelled ?? false) {
         break;
@@ -346,10 +347,10 @@ class PdfImageConverter {
     Color background = Colors.white,
   }) async {
     if (!_open || _pdf == null) return null;
-    
+
     final size = await _pdf!.getPageSize(pageIndex: pageIndex);
     final aspectRatio = size.width / size.height;
-    
+
     // Calculate scale to fit within max dimensions
     double scale;
     if (aspectRatio > 1) {
@@ -359,7 +360,7 @@ class PdfImageConverter {
       // Portrait
       scale = maxHeight / size.height;
     }
-    
+
     // Use low quality for thumbnails
     return renderPage(
       pageIndex,
@@ -392,12 +393,12 @@ class PdfImageConverter {
     if (!_open || _pdf == null) return [];
 
     final List<Uint8List?> images = [];
-    
+
     for (int i = 0; i < pageConfigs.length; i++) {
       if (cancellationToken?.isCancelled ?? false) {
         break;
       }
-      
+
       final config = pageConfigs[i];
       final image = await renderPage(
         config.pageIndex,
@@ -470,7 +471,7 @@ class PdfImageConverter {
   /// This is useful for analyzing page layouts before rendering.
   Future<List<Size>> getAllPageSizes() async {
     if (!_open || _pdf == null) return [];
-    
+
     final List<Size> sizes = [];
     for (int i = 0; i < pageCount; i++) {
       final size = await getPageSize(i);
@@ -491,7 +492,7 @@ class PdfImageConverter {
   /// Example:
   /// ```dart
   /// await converter.saveImage(
-  ///   imageBytes, 
+  ///   imageBytes,
   ///   '/path/to/output/page_1.png',
   ///   (success) => print('Saved: $success')
   /// );
@@ -547,12 +548,12 @@ class PdfImageConverter {
     if (!await dir.exists()) {
       await dir.create(recursive: true);
     }
-    
+
     for (int i = 0; i < imagesList.length; i++) {
       if (cancellationToken?.isCancelled ?? false) {
         break;
       }
-      
+
       final imageBytes = imagesList[i];
       if (imageBytes != null) {
         try {

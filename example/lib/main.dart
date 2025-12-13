@@ -14,10 +14,7 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'PDF to Image Converter - Full Features Demo',
-      theme: ThemeData(
-        primarySwatch: Colors.blue,
-        useMaterial3: true,
-      ),
+      theme: ThemeData(primarySwatch: Colors.blue, useMaterial3: true),
       home: const PdfConverterDemo(),
     );
   }
@@ -59,26 +56,26 @@ class _PdfConverterDemoState extends State<PdfConverterDemo> {
     try {
       setState(() => _isLoading = true);
       final path = await PdfPicker.pickPdf();
-      
+
       if (path != null) {
         await _converter.openPdf(path);
-        
+
         // Display metadata
         final metadata = _converter.metadata;
         _showMessage(
           'PDF Opened: ${metadata?.title ?? "Unknown"}\n'
-          'Pages: ${_converter.pageCount}'
+          'Pages: ${_converter.pageCount}',
         );
-        
+
         // Reset page range
         setState(() {
           _startPage = 0;
           _endPage = _converter.pageCount - 1;
         });
-        
+
         // Generate thumbnails for all pages
         await _generateAllThumbnails();
-        
+
         // Render first page
         await _renderCurrentPage();
       }
@@ -91,12 +88,12 @@ class _PdfConverterDemoState extends State<PdfConverterDemo> {
 
   Future<void> _generateAllThumbnails() async {
     if (!_converter.isOpen) return;
-    
+
     setState(() {
       _isLoading = true;
       _statusMessage = 'Generating thumbnails...';
     });
-    
+
     try {
       _cancellationToken = CancellationToken();
       final thumbnails = await _converter.renderAllThumbnails(
@@ -109,7 +106,7 @@ class _PdfConverterDemoState extends State<PdfConverterDemo> {
           });
         },
       );
-      
+
       setState(() {
         _thumbnails = thumbnails;
         _statusMessage = 'Generated ${thumbnails.length} thumbnails';
@@ -124,16 +121,16 @@ class _PdfConverterDemoState extends State<PdfConverterDemo> {
 
   Future<void> _renderCurrentPage() async {
     if (!_converter.isOpen) return;
-    
+
     setState(() => _isLoading = true);
-    
+
     try {
       final image = await _converter.renderPage(
         _converter.currentPage,
         quality: _selectedQuality,
         rotation: _selectedRotation,
       );
-      
+
       setState(() {
         _currentImage = image;
         _statusMessage = 'Page ${_converter.currentPage + 1} rendered';
@@ -147,12 +144,12 @@ class _PdfConverterDemoState extends State<PdfConverterDemo> {
 
   Future<void> _renderPageRange() async {
     if (!_converter.isOpen) return;
-    
+
     setState(() {
       _isLoading = true;
       _statusMessage = 'Rendering page range...';
     });
-    
+
     try {
       _cancellationToken = CancellationToken();
       final images = await _converter.renderPageRange(
@@ -167,11 +164,11 @@ class _PdfConverterDemoState extends State<PdfConverterDemo> {
           });
         },
       );
-      
+
       // Save the rendered range
       final directory = await getApplicationDocumentsDirectory();
       final outputDir = '${directory.path}/pdf_page_range';
-      
+
       final saved = await _converter.saveAllImages(
         images,
         outputDir,
@@ -183,7 +180,7 @@ class _PdfConverterDemoState extends State<PdfConverterDemo> {
           });
         },
       );
-      
+
       _showMessage('Saved $saved images to $outputDir');
     } catch (e) {
       _showMessage('Error rendering range: $e');
@@ -198,22 +195,18 @@ class _PdfConverterDemoState extends State<PdfConverterDemo> {
       _showMessage('Need at least 3 pages for this demo');
       return;
     }
-    
+
     setState(() {
       _isLoading = true;
       _statusMessage = 'Rendering with custom settings...';
     });
-    
+
     try {
       _cancellationToken = CancellationToken();
-      
+
       // Different settings for different pages
       final configs = [
-        PageRenderConfig(
-          pageIndex: 0,
-          scale: 4.0,
-          background: Colors.white,
-        ),
+        PageRenderConfig(pageIndex: 0, scale: 4.0, background: Colors.white),
         PageRenderConfig(
           pageIndex: 1,
           scale: 2.0,
@@ -226,7 +219,7 @@ class _PdfConverterDemoState extends State<PdfConverterDemo> {
             rotation: PageRotation.rotate180,
           ),
       ];
-      
+
       final images = await _converter.renderPagesWithConfig(
         configs,
         cancellationToken: _cancellationToken,
@@ -236,16 +229,16 @@ class _PdfConverterDemoState extends State<PdfConverterDemo> {
           });
         },
       );
-      
+
       final directory = await getApplicationDocumentsDirectory();
       final outputDir = '${directory.path}/pdf_custom_settings';
-      
+
       final saved = await _converter.saveAllImages(
         images,
         outputDir,
         fileNamePattern: 'custom_page_{index}.png',
       );
-      
+
       _showMessage('Saved $saved images with custom settings to $outputDir');
     } catch (e) {
       _showMessage('Error: $e');
@@ -257,15 +250,15 @@ class _PdfConverterDemoState extends State<PdfConverterDemo> {
 
   Future<void> _renderAllPages() async {
     if (!_converter.isOpen) return;
-    
+
     setState(() {
       _isLoading = true;
       _statusMessage = 'Rendering all pages...';
     });
-    
+
     try {
       _cancellationToken = CancellationToken();
-      
+
       final images = await _converter.renderAllPages(
         quality: _selectedQuality,
         rotation: _selectedRotation,
@@ -276,10 +269,10 @@ class _PdfConverterDemoState extends State<PdfConverterDemo> {
           });
         },
       );
-      
+
       final directory = await getApplicationDocumentsDirectory();
       final outputDir = '${directory.path}/pdf_all_pages';
-      
+
       final saved = await _converter.saveAllImages(
         images,
         outputDir,
@@ -291,7 +284,7 @@ class _PdfConverterDemoState extends State<PdfConverterDemo> {
           });
         },
       );
-      
+
       _showMessage('Saved $saved images to $outputDir');
     } catch (e) {
       _showMessage('Error: $e');
@@ -303,12 +296,12 @@ class _PdfConverterDemoState extends State<PdfConverterDemo> {
 
   Future<void> _showPageSizes() async {
     if (!_converter.isOpen) return;
-    
+
     setState(() => _isLoading = true);
-    
+
     try {
       final sizes = await _converter.getAllPageSizes();
-      
+
       showDialog(
         // ignore: use_build_context_synchronously
         context: context,
@@ -383,7 +376,7 @@ class _PdfConverterDemoState extends State<PdfConverterDemo> {
                     Text('Pages: ${_converter.pageCount}'),
                     const Divider(),
                   ],
-                  
+
                   // Quality Selector
                   Row(
                     children: [
@@ -396,7 +389,9 @@ class _PdfConverterDemoState extends State<PdfConverterDemo> {
                           items: RenderQuality.values.map((quality) {
                             return DropdownMenuItem(
                               value: quality,
-                              child: Text('${quality.name} (${quality.scale}x)'),
+                              child: Text(
+                                '${quality.name} (${quality.scale}x)',
+                              ),
                             );
                           }).toList(),
                           onChanged: (value) {
@@ -408,7 +403,7 @@ class _PdfConverterDemoState extends State<PdfConverterDemo> {
                       ),
                     ],
                   ),
-                  
+
                   // Rotation Selector
                   Row(
                     children: [
@@ -434,7 +429,7 @@ class _PdfConverterDemoState extends State<PdfConverterDemo> {
                       ),
                     ],
                   ),
-                  
+
                   // Page Range Selector
                   if (_converter.isOpen) ...[
                     const Divider(),
@@ -443,14 +438,18 @@ class _PdfConverterDemoState extends State<PdfConverterDemo> {
                       children: [
                         Expanded(
                           child: TextField(
-                            decoration: const InputDecoration(labelText: 'Start'),
+                            decoration: const InputDecoration(
+                              labelText: 'Start',
+                            ),
                             keyboardType: TextInputType.number,
                             controller: TextEditingController(
                               text: '${_startPage + 1}',
                             ),
                             onChanged: (value) {
                               final page = int.tryParse(value);
-                              if (page != null && page > 0 && page <= _converter.pageCount) {
+                              if (page != null &&
+                                  page > 0 &&
+                                  page <= _converter.pageCount) {
                                 _startPage = page - 1;
                               }
                             },
@@ -466,7 +465,9 @@ class _PdfConverterDemoState extends State<PdfConverterDemo> {
                             ),
                             onChanged: (value) {
                               final page = int.tryParse(value);
-                              if (page != null && page > 0 && page <= _converter.pageCount) {
+                              if (page != null &&
+                                  page > 0 &&
+                                  page <= _converter.pageCount) {
                                 _endPage = page - 1;
                               }
                             },
@@ -475,9 +476,9 @@ class _PdfConverterDemoState extends State<PdfConverterDemo> {
                       ],
                     ),
                   ],
-                  
+
                   const SizedBox(height: 8),
-                  
+
                   // Action Buttons
                   Wrap(
                     spacing: 8,
@@ -500,7 +501,9 @@ class _PdfConverterDemoState extends State<PdfConverterDemo> {
                           label: const Text('Render Range'),
                         ),
                         ElevatedButton.icon(
-                          onPressed: _isLoading ? null : _renderWithCustomSettings,
+                          onPressed: _isLoading
+                              ? null
+                              : _renderWithCustomSettings,
                           icon: const Icon(Icons.settings),
                           label: const Text('Custom Settings'),
                         ),
@@ -512,7 +515,7 @@ class _PdfConverterDemoState extends State<PdfConverterDemo> {
                       ],
                     ],
                   ),
-                  
+
                   // Status
                   if (_statusMessage.isNotEmpty) ...[
                     const SizedBox(height: 8),
@@ -524,19 +527,19 @@ class _PdfConverterDemoState extends State<PdfConverterDemo> {
                       ),
                     ),
                   ],
-                  
-                  if (_isLoading)
-                    const LinearProgressIndicator(),
+
+                  if (_isLoading) const LinearProgressIndicator(),
                 ],
               ),
             ),
           ),
-          
+
           // Thumbnail Strip
           if (_thumbnails.isNotEmpty) ...[
             const Padding(
               padding: EdgeInsets.all(8),
-              child: Text('Thumbnails (tap to view):', 
+              child: Text(
+                'Thumbnails (tap to view):',
                 style: TextStyle(fontWeight: FontWeight.bold),
               ),
             ),
@@ -548,7 +551,7 @@ class _PdfConverterDemoState extends State<PdfConverterDemo> {
                 itemBuilder: (context, index) {
                   final thumbnail = _thumbnails[index];
                   if (thumbnail == null) return const SizedBox();
-                  
+
                   return GestureDetector(
                     onTap: () async {
                       final image = await _converter.renderPage(
@@ -571,12 +574,12 @@ class _PdfConverterDemoState extends State<PdfConverterDemo> {
                       child: Column(
                         children: [
                           Expanded(
-                            child: Image.memory(
-                              thumbnail,
-                              fit: BoxFit.contain,
-                            ),
+                            child: Image.memory(thumbnail, fit: BoxFit.contain),
                           ),
-                          Text('${index + 1}', style: const TextStyle(fontSize: 10)),
+                          Text(
+                            '${index + 1}',
+                            style: const TextStyle(fontSize: 10),
+                          ),
                         ],
                       ),
                     ),
@@ -585,20 +588,16 @@ class _PdfConverterDemoState extends State<PdfConverterDemo> {
               ),
             ),
           ],
-          
+
           // Main Image Display
           Expanded(
             child: _currentImage != null
                 ? InteractiveViewer(
-                    child: Center(
-                      child: Image.memory(_currentImage!),
-                    ),
+                    child: Center(child: Image.memory(_currentImage!)),
                   )
-                : const Center(
-                    child: Text('Open a PDF to begin'),
-                  ),
+                : const Center(child: Text('Open a PDF to begin')),
           ),
-          
+
           // Navigation
           if (_converter.isOpen)
             Padding(
@@ -623,7 +622,9 @@ class _PdfConverterDemoState extends State<PdfConverterDemo> {
                     'Page ${_converter.currentPage + 1} / ${_converter.pageCount}',
                   ),
                   IconButton(
-                    onPressed: _converter.currentPage < _converter.pageCount - 1 && !_isLoading
+                    onPressed:
+                        _converter.currentPage < _converter.pageCount - 1 &&
+                            !_isLoading
                         ? () async {
                             final image = await _converter.renderPage(
                               _converter.currentPage + 1,

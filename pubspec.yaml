@@ -1,7 +1,17 @@
 name: pdf_to_image_converter
-description: A Flutter package that provides easy-to-use utilities for converting PDF documents to images. Features include PDF file selection, page-by-page rendering, and image export to files.
-version: 0.0.4
+description: A comprehensive Flutter package for converting PDF documents to images with quality presets, page rotation, thumbnail generation, batch processing, cancellation support, and metadata extraction. Perfect for PDF viewing and conversion apps.
+version: 0.0.5
 homepage: https://github.com/v1j4yk/pdf_to_image_converter
+repository: https://github.com/v1j4yk/pdf_to_image_converter
+issue_tracker: https://github.com/v1j4yk/pdf_to_image_converter/issues
+documentation: https://github.com/v1j4yk/pdf_to_image_converter#readme
+
+topics:
+  - pdf
+  - image
+  - converter
+  - pdf-to-image
+  - rendering
 
 environment:
   sdk: ">=3.4.0 <4.0.0"

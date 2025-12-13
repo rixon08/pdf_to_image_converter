@@ -1,20 +1,37 @@
-## [0.0.4] - 2025-12-13
+## [0.0.4] - 2025-12-14
 ### Changed
 - **BREAKING**: Removed deprecated `image_gallery_saver` dependency
 - **BREAKING**: `saveImage()` now requires a `filePath` parameter to specify where to save the image
 - **BREAKING**: `saveAllImages()` now requires an `outputDirectory` parameter and supports custom file naming patterns
+- **BREAKING**: `renderPage()` now uses named parameters for `scale`, with new `quality` preset parameter
 - Updated save functionality to use native Dart file I/O instead of gallery saving
 - Updated package description to reflect file-based saving instead of gallery saving
+- Enhanced `renderPage()` method signature with additional parameters for quality presets and rotation
+- Enhanced `renderAllPages()` method with cancellation support and quality presets
+- Enhanced `saveAllImages()` method with cancellation support
 
 ### Added
+- **Quality Presets** - New `RenderQuality` enum with 6 predefined quality levels (thumbnail, low, medium, high, print, ultra)
+- **Page Rotation** - New `PageRotation` enum supporting 0°, 90°, 180°, and 270° rotations
+- **Page Range Rendering** - New `renderPageRange()` method to convert specific page ranges
+- **Thumbnail Generation** - New `renderThumbnail()` and `renderAllThumbnails()` methods for quick previews
+- **Cancellation Support** - New `CancellationToken` class to stop long-running operations
+- **Custom Per-Page Settings** - New `renderPagesWithConfig()` method and `PageRenderConfig` class for different settings per page
+- **PDF Metadata** - New `PdfMetadata` class and `metadata` getter to extract document information
+- **Batch Page Sizes** - New `getAllPageSizes()` method to get dimensions of all pages at once
 - Added `dart:io` import for file operations
 - Added `fileNamePattern` parameter to `saveAllImages()` method with `{index}` placeholder support
+- Added `rotation` parameter to all rendering methods
+- Added `quality` parameter to all rendering methods as alternative to manual scale setting
+- Added `cancellationToken` parameter to batch operations
 - Automatic directory creation for batch save operations
+- Comprehensive example app demonstrating all features with interactive UI
 
 ### Fixed
 - Fixed dependency issues with outdated `image_gallery_saver` package
-- Updated example code to use new file-based saving API
-- Updated README with corrected API documentation and examples
+- Updated example code to use new file-based saving API and all new features
+- Updated README with corrected API documentation and comprehensive examples
+- Code formatting issues - all files now follow Dart style guidelines
 
 ## [0.0.3] - 2025-12-13
 ### Added
