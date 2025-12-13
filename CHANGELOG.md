@@ -18,11 +18,11 @@
 
 ## [0.0.3] - 2025-12-13
 ### Added
-- 🎨 **Custom quality control** - `renderPage()` now accepts optional `scale` and `background` parameters
-- 📦 **Batch processing** - New `renderAllPages()` method to render all pages at once
-- 📐 **Page dimensions** - New `getPageSize()` method to get page dimensions before rendering
-- 💾 **Batch saving** - New `saveAllImages()` method to save multiple images
-- 📊 **Progress callbacks** - Real-time progress tracking for batch operations
+- **Custom quality control** - `renderPage()` now accepts optional `scale` and `background` parameters
+- **Batch processing** - New `renderAllPages()` method to render all pages at once
+- **Page dimensions** - New `getPageSize()` method to get page dimensions before rendering
+- **Batch saving** - New `saveAllImages()` method to save multiple images
+- **Progress callbacks** - Real-time progress tracking for batch operations
 - Comprehensive dartdoc comments for all public API members (100% documentation coverage)
 - Proper example application in `example/` directory following Dart conventions
 - Example README with platform setup instructions and usage guide

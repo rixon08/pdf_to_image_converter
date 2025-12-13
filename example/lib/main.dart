@@ -13,9 +13,9 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'PDF to Image Converter Demo',
+      title: 'PDF to Image Converter - Full Features Demo',
       theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),
+        primarySwatch: Colors.blue,
         useMaterial3: true,
       ),
       home: const PdfConverterDemo(),
@@ -32,12 +32,15 @@ class PdfConverterDemo extends StatefulWidget {
 
 class _PdfConverterDemoState extends State<PdfConverterDemo> {
   final PdfImageConverter _converter = PdfImageConverter();
-  List<Uint8List?> _renderedImages = [];
-  bool _isLoading = false;
-  String _statusMessage = 'No PDF loaded';
-  double _renderQuality = 3.0;
-  int _currentPage = 0;
   Uint8List? _currentImage;
+  List<Uint8List?> _thumbnails = [];
+  RenderQuality _selectedQuality = RenderQuality.high;
+  PageRotation _selectedRotation = PageRotation.rotate0;
+  bool _isLoading = false;
+  String _statusMessage = '';
+  CancellationToken? _cancellationToken;
+  int _startPage = 0;
+  int _endPage = 0;
 
   @override
   void dispose() {
@@ -45,371 +48,597 @@ class _PdfConverterDemoState extends State<PdfConverterDemo> {
     super.dispose();
   }
 
+  void _showMessage(String message) {
+    setState(() => _statusMessage = message);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), duration: const Duration(seconds: 2)),
+    );
+  }
+
   Future<void> _pickAndOpenPdf() async {
-    setState(() {
-      _isLoading = true;
-      _statusMessage = 'Opening file picker...';
-    });
-
     try {
-      final pdfPath = await PdfPicker.pickPdf();
-
-      if (pdfPath != null) {
-        setState(() => _statusMessage = 'Opening PDF...');
-        await _converter.openPdf(pdfPath);
-
+      setState(() => _isLoading = true);
+      final path = await PdfPicker.pickPdf();
+      
+      if (path != null) {
+        await _converter.openPdf(path);
+        
+        // Display metadata
+        final metadata = _converter.metadata;
+        _showMessage(
+          'PDF Opened: ${metadata?.title ?? "Unknown"}\n'
+          'Pages: ${_converter.pageCount}'
+        );
+        
+        // Reset page range
         setState(() {
-          _statusMessage =
-              'PDF loaded: ${_converter.pageCount} pages available';
-          _currentPage = 0;
-          _renderedImages = [];
-          _currentImage = null;
+          _startPage = 0;
+          _endPage = _converter.pageCount - 1;
         });
-      } else {
-        setState(() => _statusMessage = 'No file selected');
+        
+        // Generate thumbnails for all pages
+        await _generateAllThumbnails();
+        
+        // Render first page
+        await _renderCurrentPage();
       }
     } catch (e) {
-      setState(() => _statusMessage = 'Error: $e');
+      _showMessage('Error opening PDF: $e');
     } finally {
       setState(() => _isLoading = false);
+    }
+  }
+
+  Future<void> _generateAllThumbnails() async {
+    if (!_converter.isOpen) return;
+    
+    setState(() {
+      _isLoading = true;
+      _statusMessage = 'Generating thumbnails...';
+    });
+    
+    try {
+      _cancellationToken = CancellationToken();
+      final thumbnails = await _converter.renderAllThumbnails(
+        maxWidth: 120,
+        maxHeight: 160,
+        cancellationToken: _cancellationToken,
+        onProgress: (current, total) {
+          setState(() {
+            _statusMessage = 'Thumbnail: $current/$total';
+          });
+        },
+      );
+      
+      setState(() {
+        _thumbnails = thumbnails;
+        _statusMessage = 'Generated ${thumbnails.length} thumbnails';
+      });
+    } catch (e) {
+      _showMessage('Error generating thumbnails: $e');
+    } finally {
+      setState(() => _isLoading = false);
+      _cancellationToken = null;
     }
   }
 
   Future<void> _renderCurrentPage() async {
-    if (!_converter.isOpen) {
-      setState(() => _statusMessage = 'Please open a PDF first');
-      return;
-    }
-
-    setState(() {
-      _isLoading = true;
-      _statusMessage = 'Rendering page ${_currentPage + 1}...';
-    });
-
+    if (!_converter.isOpen) return;
+    
+    setState(() => _isLoading = true);
+    
     try {
       final image = await _converter.renderPage(
-        _currentPage,
-        scale: _renderQuality,
+        _converter.currentPage,
+        quality: _selectedQuality,
+        rotation: _selectedRotation,
       );
-
-      if (image != null) {
-        setState(() {
-          _currentImage = image;
-          _statusMessage =
-              'Page ${_currentPage + 1} rendered (${image.lengthInBytes ~/ 1024} KB)';
-        });
-      }
+      
+      setState(() {
+        _currentImage = image;
+        _statusMessage = 'Page ${_converter.currentPage + 1} rendered';
+      });
     } catch (e) {
-      setState(() => _statusMessage = 'Error rendering: $e');
+      _showMessage('Error rendering page: $e');
     } finally {
       setState(() => _isLoading = false);
+    }
+  }
+
+  Future<void> _renderPageRange() async {
+    if (!_converter.isOpen) return;
+    
+    setState(() {
+      _isLoading = true;
+      _statusMessage = 'Rendering page range...';
+    });
+    
+    try {
+      _cancellationToken = CancellationToken();
+      final images = await _converter.renderPageRange(
+        startPage: _startPage,
+        endPage: _endPage,
+        quality: _selectedQuality,
+        rotation: _selectedRotation,
+        cancellationToken: _cancellationToken,
+        onProgress: (current, total) {
+          setState(() {
+            _statusMessage = 'Rendering: $current/$total';
+          });
+        },
+      );
+      
+      // Save the rendered range
+      final directory = await getApplicationDocumentsDirectory();
+      final outputDir = '${directory.path}/pdf_page_range';
+      
+      final saved = await _converter.saveAllImages(
+        images,
+        outputDir,
+        fileNamePattern: 'page_{index}.png',
+        cancellationToken: _cancellationToken,
+        onProgress: (current, total, success) {
+          setState(() {
+            _statusMessage = 'Saving: $current/$total';
+          });
+        },
+      );
+      
+      _showMessage('Saved $saved images to $outputDir');
+    } catch (e) {
+      _showMessage('Error rendering range: $e');
+    } finally {
+      setState(() => _isLoading = false);
+      _cancellationToken = null;
+    }
+  }
+
+  Future<void> _renderWithCustomSettings() async {
+    if (!_converter.isOpen || _converter.pageCount < 3) {
+      _showMessage('Need at least 3 pages for this demo');
+      return;
+    }
+    
+    setState(() {
+      _isLoading = true;
+      _statusMessage = 'Rendering with custom settings...';
+    });
+    
+    try {
+      _cancellationToken = CancellationToken();
+      
+      // Different settings for different pages
+      final configs = [
+        PageRenderConfig(
+          pageIndex: 0,
+          scale: 4.0,
+          background: Colors.white,
+        ),
+        PageRenderConfig(
+          pageIndex: 1,
+          scale: 2.0,
+          rotation: PageRotation.rotate90,
+        ),
+        if (_converter.pageCount > 2)
+          PageRenderConfig(
+            pageIndex: 2,
+            scale: 3.0,
+            rotation: PageRotation.rotate180,
+          ),
+      ];
+      
+      final images = await _converter.renderPagesWithConfig(
+        configs,
+        cancellationToken: _cancellationToken,
+        onProgress: (current, total) {
+          setState(() {
+            _statusMessage = 'Custom rendering: $current/$total';
+          });
+        },
+      );
+      
+      final directory = await getApplicationDocumentsDirectory();
+      final outputDir = '${directory.path}/pdf_custom_settings';
+      
+      final saved = await _converter.saveAllImages(
+        images,
+        outputDir,
+        fileNamePattern: 'custom_page_{index}.png',
+      );
+      
+      _showMessage('Saved $saved images with custom settings to $outputDir');
+    } catch (e) {
+      _showMessage('Error: $e');
+    } finally {
+      setState(() => _isLoading = false);
+      _cancellationToken = null;
     }
   }
 
   Future<void> _renderAllPages() async {
-    if (!_converter.isOpen) {
-      setState(() => _statusMessage = 'Please open a PDF first');
-      return;
-    }
-
+    if (!_converter.isOpen) return;
+    
     setState(() {
       _isLoading = true;
-      _statusMessage = 'Starting batch render...';
+      _statusMessage = 'Rendering all pages...';
     });
-
+    
     try {
+      _cancellationToken = CancellationToken();
+      
       final images = await _converter.renderAllPages(
-        scale: _renderQuality,
+        quality: _selectedQuality,
+        rotation: _selectedRotation,
+        cancellationToken: _cancellationToken,
         onProgress: (current, total) {
           setState(() {
-            _statusMessage = 'Rendering page $current of $total...';
+            _statusMessage = 'Rendering: $current/$total';
           });
         },
       );
-
-      setState(() {
-        _renderedImages = images;
-        _statusMessage = 'All ${images.length} pages rendered successfully';
-      });
-    } catch (e) {
-      setState(() => _statusMessage = 'Error: $e');
-    } finally {
-      setState(() => _isLoading = false);
-    }
-  }
-
-  Future<void> _saveCurrentImage() async {
-    if (_currentImage == null) {
-      setState(() => _statusMessage = 'Please render a page first');
-      return;
-    }
-
-    setState(() {
-      _isLoading = true;
-      _statusMessage = 'Saving image...';
-    });
-
-    try {
-      final directory = await getApplicationDocumentsDirectory();
-      final filePath = '${directory.path}/page_${_currentPage + 1}.png';
       
-      await _converter.saveImage(_currentImage!, filePath, (success) {
-        setState(() {
-          _statusMessage = success 
-              ? 'Image saved to: $filePath' 
-              : 'Failed to save image';
-        });
-      });
-    } catch (e) {
-      setState(() => _statusMessage = 'Error saving: $e');
-    } finally {
-      setState(() => _isLoading = false);
-    }
-  }
-
-  Future<void> _saveAllImages() async {
-    if (_renderedImages.isEmpty) {
-      setState(() => _statusMessage = 'Please render all pages first');
-      return;
-    }
-
-    setState(() {
-      _isLoading = true;
-      _statusMessage = 'Starting batch save...';
-    });
-
-    try {
       final directory = await getApplicationDocumentsDirectory();
-      final outputDir = '${directory.path}/pdf_images';
+      final outputDir = '${directory.path}/pdf_all_pages';
       
-      final savedCount = await _converter.saveAllImages(
-        _renderedImages,
+      final saved = await _converter.saveAllImages(
+        images,
         outputDir,
         fileNamePattern: 'page_{index}.png',
+        cancellationToken: _cancellationToken,
         onProgress: (current, total, success) {
           setState(() {
-            _statusMessage =
-                'Saving $current/$total... (${success ? "✓" : "✗"})';
+            _statusMessage = 'Saving: $current/$total';
           });
         },
       );
-
-      setState(() {
-        _statusMessage =
-            'Saved $savedCount of ${_renderedImages.length} images to: $outputDir';
-      });
+      
+      _showMessage('Saved $saved images to $outputDir');
     } catch (e) {
-      setState(() => _statusMessage = 'Error: $e');
+      _showMessage('Error: $e');
+    } finally {
+      setState(() => _isLoading = false);
+      _cancellationToken = null;
+    }
+  }
+
+  Future<void> _showPageSizes() async {
+    if (!_converter.isOpen) return;
+    
+    setState(() => _isLoading = true);
+    
+    try {
+      final sizes = await _converter.getAllPageSizes();
+      
+      showDialog(
+        // ignore: use_build_context_synchronously
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Page Sizes'),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: ListView.builder(
+              shrinkWrap: true,
+              itemCount: sizes.length,
+              itemBuilder: (context, index) {
+                final size = sizes[index];
+                return ListTile(
+                  title: Text('Page ${index + 1}'),
+                  subtitle: Text(
+                    '${size.width.toStringAsFixed(1)} x ${size.height.toStringAsFixed(1)} pts',
+                  ),
+                );
+              },
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Close'),
+            ),
+          ],
+        ),
+      );
+    } catch (e) {
+      _showMessage('Error: $e');
     } finally {
       setState(() => _isLoading = false);
     }
   }
 
-  void _nextPage() {
-    if (_converter.isOpen && _currentPage < _converter.pageCount - 1) {
-      setState(() {
-        _currentPage++;
-        _currentImage = null;
-      });
-    }
-  }
-
-  void _previousPage() {
-    if (_converter.isOpen && _currentPage > 0) {
-      setState(() {
-        _currentPage--;
-        _currentImage = null;
-      });
-    }
+  void _cancelOperation() {
+    _cancellationToken?.cancel();
+    _showMessage('Operation cancelled');
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
-        title: const Text('PDF to Image Converter Demo'),
+        title: const Text('PDF to Image - All Features'),
+        actions: [
+          if (_isLoading && _cancellationToken != null)
+            IconButton(
+              icon: const Icon(Icons.cancel),
+              onPressed: _cancelOperation,
+              tooltip: 'Cancel Operation',
+            ),
+        ],
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // Status Card
-            Card(
-              color: Colors.blue.shade50,
-              child: Padding(
-                padding: const EdgeInsets.all(16.0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
+      body: Column(
+        children: [
+          // Control Panel
+          Card(
+            margin: const EdgeInsets.all(8),
+            child: Padding(
+              padding: const EdgeInsets.all(8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // PDF Info
+                  if (_converter.isOpen) ...[
                     Text(
-                      'Status',
-                      style: Theme.of(context).textTheme.titleMedium,
+                      'PDF: ${_converter.metadata?.title ?? "Unknown"}',
+                      style: const TextStyle(fontWeight: FontWeight.bold),
                     ),
-                    const SizedBox(height: 8),
-                    Text(_statusMessage),
-                    if (_isLoading) ...[
-                      const SizedBox(height: 8),
-                      const LinearProgressIndicator(),
-                    ],
+                    Text('Pages: ${_converter.pageCount}'),
+                    const Divider(),
                   ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-
-            // PDF Controls
-            ElevatedButton.icon(
-              onPressed: _isLoading ? null : _pickAndOpenPdf,
-              icon: const Icon(Icons.folder_open),
-              label: const Text('Open PDF File'),
-            ),
-            const SizedBox(height: 8),
-
-            if (_converter.isOpen) ...[
-              const Divider(),
-              const SizedBox(height: 8),
-
-              // Quality Control
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16.0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  
+                  // Quality Selector
+                  Row(
                     children: [
-                      Text(
-                        'Render Quality: ${_renderQuality.toStringAsFixed(1)}x',
-                        style: Theme.of(context).textTheme.titleSmall,
-                      ),
-                      Slider(
-                        value: _renderQuality,
-                        min: 1.0,
-                        max: 5.0,
-                        divisions: 8,
-                        label: '${_renderQuality.toStringAsFixed(1)}x',
-                        onChanged: (value) {
-                          setState(() => _renderQuality = value);
-                        },
-                      ),
-                      const Text(
-                        'Higher quality = larger file size',
-                        style: TextStyle(fontSize: 12, color: Colors.grey),
+                      const Text('Quality: '),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: DropdownButton<RenderQuality>(
+                          value: _selectedQuality,
+                          isExpanded: true,
+                          items: RenderQuality.values.map((quality) {
+                            return DropdownMenuItem(
+                              value: quality,
+                              child: Text('${quality.name} (${quality.scale}x)'),
+                            );
+                          }).toList(),
+                          onChanged: (value) {
+                            if (value != null) {
+                              setState(() => _selectedQuality = value);
+                            }
+                          },
+                        ),
                       ),
                     ],
                   ),
-                ),
-              ),
-              const SizedBox(height: 8),
-
-              // Page Navigation
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16.0),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  
+                  // Rotation Selector
+                  Row(
                     children: [
-                      IconButton(
-                        onPressed: _currentPage > 0 ? _previousPage : null,
-                        icon: const Icon(Icons.chevron_left),
-                      ),
-                      Text(
-                        'Page ${_currentPage + 1} of ${_converter.pageCount}',
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                      IconButton(
-                        onPressed: _currentPage < _converter.pageCount - 1
-                            ? _nextPage
-                            : null,
-                        icon: const Icon(Icons.chevron_right),
+                      const Text('Rotation: '),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: DropdownButton<PageRotation>(
+                          value: _selectedRotation,
+                          isExpanded: true,
+                          items: PageRotation.values.map((rotation) {
+                            return DropdownMenuItem(
+                              value: rotation,
+                              child: Text('${rotation.degrees}°'),
+                            );
+                          }).toList(),
+                          onChanged: (value) {
+                            if (value != null) {
+                              setState(() => _selectedRotation = value);
+                              if (_converter.isOpen) _renderCurrentPage();
+                            }
+                          },
+                        ),
                       ),
                     ],
                   ),
-                ),
-              ),
-              const SizedBox(height: 8),
-
-              // Single Page Operations
-              Row(
-                children: [
-                  Expanded(
-                    child: ElevatedButton.icon(
-                      onPressed: _isLoading ? null : _renderCurrentPage,
-                      icon: const Icon(Icons.photo),
-                      label: const Text('Render Page'),
+                  
+                  // Page Range Selector
+                  if (_converter.isOpen) ...[
+                    const Divider(),
+                    const Text('Page Range:'),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            decoration: const InputDecoration(labelText: 'Start'),
+                            keyboardType: TextInputType.number,
+                            controller: TextEditingController(
+                              text: '${_startPage + 1}',
+                            ),
+                            onChanged: (value) {
+                              final page = int.tryParse(value);
+                              if (page != null && page > 0 && page <= _converter.pageCount) {
+                                _startPage = page - 1;
+                              }
+                            },
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: TextField(
+                            decoration: const InputDecoration(labelText: 'End'),
+                            keyboardType: TextInputType.number,
+                            controller: TextEditingController(
+                              text: '${_endPage + 1}',
+                            ),
+                            onChanged: (value) {
+                              final page = int.tryParse(value);
+                              if (page != null && page > 0 && page <= _converter.pageCount) {
+                                _endPage = page - 1;
+                              }
+                            },
+                          ),
+                        ),
+                      ],
                     ),
+                  ],
+                  
+                  const SizedBox(height: 8),
+                  
+                  // Action Buttons
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      ElevatedButton.icon(
+                        onPressed: _isLoading ? null : _pickAndOpenPdf,
+                        icon: const Icon(Icons.folder_open),
+                        label: const Text('Open PDF'),
+                      ),
+                      if (_converter.isOpen) ...[
+                        ElevatedButton.icon(
+                          onPressed: _isLoading ? null : _showPageSizes,
+                          icon: const Icon(Icons.straighten),
+                          label: const Text('Page Sizes'),
+                        ),
+                        ElevatedButton.icon(
+                          onPressed: _isLoading ? null : _renderPageRange,
+                          icon: const Icon(Icons.pages),
+                          label: const Text('Render Range'),
+                        ),
+                        ElevatedButton.icon(
+                          onPressed: _isLoading ? null : _renderWithCustomSettings,
+                          icon: const Icon(Icons.settings),
+                          label: const Text('Custom Settings'),
+                        ),
+                        ElevatedButton.icon(
+                          onPressed: _isLoading ? null : _renderAllPages,
+                          icon: const Icon(Icons.select_all),
+                          label: const Text('Render All'),
+                        ),
+                      ],
+                    ],
                   ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: ElevatedButton.icon(
-                      onPressed: _currentImage != null && !_isLoading
-                          ? _saveCurrentImage
-                          : null,
-                      icon: const Icon(Icons.save),
-                      label: const Text('Save Image'),
+                  
+                  // Status
+                  if (_statusMessage.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      _statusMessage,
+                      style: TextStyle(
+                        color: Theme.of(context).primaryColor,
+                        fontSize: 12,
+                      ),
                     ),
-                  ),
+                  ],
+                  
+                  if (_isLoading)
+                    const LinearProgressIndicator(),
                 ],
               ),
-              const SizedBox(height: 8),
-
-              // Batch Operations
-              const Divider(),
-              const SizedBox(height: 8),
-              Text(
-                'Batch Operations',
-                style: Theme.of(context).textTheme.titleMedium,
+            ),
+          ),
+          
+          // Thumbnail Strip
+          if (_thumbnails.isNotEmpty) ...[
+            const Padding(
+              padding: EdgeInsets.all(8),
+              child: Text('Thumbnails (tap to view):', 
+                style: TextStyle(fontWeight: FontWeight.bold),
               ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Expanded(
-                    child: ElevatedButton.icon(
-                      onPressed: _isLoading ? null : _renderAllPages,
-                      icon: const Icon(Icons.collections),
-                      label: const Text('Render All'),
+            ),
+            SizedBox(
+              height: 100,
+              child: ListView.builder(
+                scrollDirection: Axis.horizontal,
+                itemCount: _thumbnails.length,
+                itemBuilder: (context, index) {
+                  final thumbnail = _thumbnails[index];
+                  if (thumbnail == null) return const SizedBox();
+                  
+                  return GestureDetector(
+                    onTap: () async {
+                      final image = await _converter.renderPage(
+                        index,
+                        quality: _selectedQuality,
+                        rotation: _selectedRotation,
+                      );
+                      setState(() => _currentImage = image);
+                    },
+                    child: Container(
+                      margin: const EdgeInsets.symmetric(horizontal: 4),
+                      decoration: BoxDecoration(
+                        border: Border.all(
+                          color: _converter.currentPage == index
+                              ? Colors.blue
+                              : Colors.grey,
+                          width: 2,
+                        ),
+                      ),
+                      child: Column(
+                        children: [
+                          Expanded(
+                            child: Image.memory(
+                              thumbnail,
+                              fit: BoxFit.contain,
+                            ),
+                          ),
+                          Text('${index + 1}', style: const TextStyle(fontSize: 10)),
+                        ],
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: ElevatedButton.icon(
-                      onPressed: _renderedImages.isNotEmpty && !_isLoading
-                          ? _saveAllImages
-                          : null,
-                      icon: const Icon(Icons.save_alt),
-                      label: const Text('Save All'),
-                    ),
-                  ),
-                ],
+                  );
+                },
               ),
-              const SizedBox(height: 16),
-
-              // Preview
-              if (_currentImage != null) ...[
-                const Divider(),
-                const SizedBox(height: 8),
-                Text(
-                  'Preview',
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                const SizedBox(height: 8),
-                Container(
-                  decoration: BoxDecoration(
-                    border: Border.all(color: Colors.grey),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: Image.memory(
-                      _currentImage!,
-                      fit: BoxFit.contain,
-                    ),
-                  ),
-                ),
-              ],
-            ],
+            ),
           ],
-        ),
+          
+          // Main Image Display
+          Expanded(
+            child: _currentImage != null
+                ? InteractiveViewer(
+                    child: Center(
+                      child: Image.memory(_currentImage!),
+                    ),
+                  )
+                : const Center(
+                    child: Text('Open a PDF to begin'),
+                  ),
+          ),
+          
+          // Navigation
+          if (_converter.isOpen)
+            Padding(
+              padding: const EdgeInsets.all(8),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  IconButton(
+                    onPressed: _converter.currentPage > 0 && !_isLoading
+                        ? () async {
+                            final image = await _converter.renderPage(
+                              _converter.currentPage - 1,
+                              quality: _selectedQuality,
+                              rotation: _selectedRotation,
+                            );
+                            setState(() => _currentImage = image);
+                          }
+                        : null,
+                    icon: const Icon(Icons.chevron_left),
+                  ),
+                  Text(
+                    'Page ${_converter.currentPage + 1} / ${_converter.pageCount}',
+                  ),
+                  IconButton(
+                    onPressed: _converter.currentPage < _converter.pageCount - 1 && !_isLoading
+                        ? () async {
+                            final image = await _converter.renderPage(
+                              _converter.currentPage + 1,
+                              quality: _selectedQuality,
+                              rotation: _selectedRotation,
+                            );
+                            setState(() => _currentImage = image);
+                          }
+                        : null,
+                    icon: const Icon(Icons.chevron_right),
+                  ),
+                ],
+              ),
+            ),
+        ],
       ),
     );
   }
