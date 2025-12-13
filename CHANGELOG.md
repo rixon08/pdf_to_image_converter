@@ -1,3 +1,33 @@
+## [0.0.5] - 2025-12-14
+### Added
+- **Quality Presets** - New `RenderQuality` enum with 6 predefined quality levels (thumbnail, low, medium, high, print, ultra)
+- **Page Rotation** - New `PageRotation` enum supporting 0°, 90°, 180°, and 270° rotations
+- **Page Range Rendering** - New `renderPageRange()` method to convert specific page ranges
+- **Thumbnail Generation** - New `renderThumbnail()` and `renderAllThumbnails()` methods for quick low-resolution previews
+- **Cancellation Support** - New `CancellationToken` class to stop long-running batch operations
+- **Custom Per-Page Settings** - New `renderPagesWithConfig()` method and `PageRenderConfig` class for applying different settings per page
+- **PDF Metadata** - New `PdfMetadata` class and `metadata` getter to extract document information (title, page count, etc.)
+- **Batch Page Sizes** - New `getAllPageSizes()` method to get dimensions of all pages at once
+- Added `rotation` parameter to all rendering methods for page rotation support
+- Added `quality` parameter to rendering methods as convenient alternative to manual scale setting
+- Added `cancellationToken` parameter to batch operations for cancellation support
+- Comprehensive example app demonstrating all features with interactive UI
+- Enhanced documentation with 8+ usage examples covering all features
+- Performance tips and troubleshooting guide in README
+
+### Changed
+- **BREAKING**: `renderPage()` now uses named parameters for `scale`, with new `quality` preset parameter
+- Enhanced `renderPage()` method signature with rotation and quality preset support
+- Enhanced `renderAllPages()` method with cancellation support and quality presets
+- Enhanced `saveAllImages()` method with cancellation support
+- Updated README with professional formatting (removed emojis) and comprehensive API documentation
+- Updated example README with detailed feature documentation and usage instructions
+
+### Fixed
+- Code formatting issues - all files now follow Dart style guidelines
+- Improved error handling in rendering methods
+- Better memory management for batch operations
+
 ## [0.0.4] - 2025-12-14
 ### Changed
 - **BREAKING**: Removed deprecated `image_gallery_saver` dependency
