@@ -1,4 +1,4 @@
-## [0.0.5] - 2025-12-14
+## [0.0.4] - 2025-12-14
 ### Added
 - **Quality Presets** - New `RenderQuality` enum with 6 predefined quality levels (thumbnail, low, medium, high, print, ultra)
 - **Page Rotation** - New `PageRotation` enum supporting 0°, 90°, 180°, and 270° rotations
