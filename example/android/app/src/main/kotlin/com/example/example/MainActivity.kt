@@ -1,4 +1,4 @@
-package com.example.pdf_to_image_converter_example
+package com.example.example
 
 import io.flutter.embedding.android.FlutterActivity
 
