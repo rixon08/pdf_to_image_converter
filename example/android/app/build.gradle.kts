@@ -7,8 +7,11 @@ plugins {
 
 android {
     namespace = "com.example.example"
-    compileSdk = flutter.compileSdkVersion
-    ndkVersion = flutter.ndkVersion
+    // Use the highest of Flutter's default and 35 so we keep up with 16 KB
+    // requirements (Play Store enforces this for apps targeting Android 15+).
+    compileSdk = maxOf(flutter.compileSdkVersion, 35)
+    // Pin NDK r28+ so anything we (or our plugins) link is 16 KB aligned.
+    ndkVersion = "28.2.13676358"
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
@@ -25,9 +28,17 @@ android {
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
-        targetSdk = flutter.targetSdkVersion
+        targetSdk = maxOf(flutter.targetSdkVersion, 35)
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+    }
+
+    // Keep native libraries uncompressed and page-aligned inside the APK so
+    // that Android 15+ devices using 16 KB memory pages can mmap them directly.
+    packaging {
+        jniLibs {
+            useLegacyPackaging = false
+        }
     }
 
     buildTypes {

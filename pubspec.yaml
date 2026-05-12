@@ -15,7 +15,9 @@ topics:
 
 environment:
   sdk: ">=3.4.0 <4.0.0"
-  flutter: ">=3.10.0"
+  # Flutter 3.32+ is required so the bundled libflutter.so is built with
+  # 16 KB page-size alignment for Android (Play Store requirement).
+  flutter: ">=3.32.0"
 
 dependencies:
   flutter:

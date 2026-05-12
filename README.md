@@ -543,6 +543,59 @@ For Android 13+ (API 33+), also add:
 <uses-permission android:name="android.permission.READ_MEDIA_IMAGES"/>
 ```
 
+#### Android 15+ / 16 KB page size compliance
+
+Starting **November 1, 2025**, Google Play requires every new app or update
+targeting Android 15+ to be compatible with **16 KB memory pages**. This
+package itself does not ship custom `.so` files (it uses the Android
+`PdfRenderer` API under the hood), so compatibility is just a matter of using
+a modern toolchain in your **host app**:
+
+| Tool | Minimum version |
+|---|---|
+| Flutter SDK | **3.32.0** |
+| Android Gradle Plugin | **8.5.1** |
+| Gradle wrapper | **8.5** |
+| Android NDK | **r28** (`28.2.13676358`) |
+| `compileSdk` / `targetSdk` | **35** |
+
+In your app's `android/app/build.gradle.kts`, pin the NDK and target SDK
+explicitly:
+
+```kotlin
+android {
+    compileSdk = 35
+    ndkVersion = "28.2.13676358"
+
+    defaultConfig {
+        targetSdk = 35
+    }
+
+    packaging {
+        jniLibs {
+            useLegacyPackaging = false
+        }
+    }
+}
+```
+
+And in `android/gradle.properties`:
+
+```properties
+android.bundle.enableUncompressedNativeLibs=true
+```
+
+To verify your release build is aligned, inspect the APK:
+
+```bash
+flutter build apk --release
+unzip -p build/app/outputs/flutter-apk/app-release.apk lib/arm64-v8a/libflutter.so > /tmp/libflutter.so
+$ANDROID_HOME/ndk/28.2.13676358/toolchains/llvm/prebuilt/darwin-x86_64/bin/llvm-readelf -l /tmp/libflutter.so | grep LOAD
+```
+
+Each `LOAD` segment should be aligned to `0x4000` (16384). The example app in
+`example/` is already configured this way and can be used as a reference.
+
 ### iOS
 
 Add file picker permission to `ios/Runner/Info.plist`:

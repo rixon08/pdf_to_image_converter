@@ -1,3 +1,19 @@
+## [Unreleased]
+### Added
+- Android **16 KB page size** compatibility (Google Play requirement for
+  apps targeting Android 15+ as of November 2025).
+  - Example app pinned to **NDK r28** (`28.2.13676358`), `compileSdk` 35
+    and `targetSdk` 35.
+  - Enabled uncompressed, page-aligned native libraries in the APK.
+  - Added linker flag `-Wl,-z,max-page-size=16384` as a safety net.
+  - Added a "16 KB page size compliance" section to the README with
+    integration steps and a verification snippet using `llvm-readelf`.
+
+### Changed
+- **BREAKING (toolchain)**: minimum Flutter SDK constraint raised from
+  `>=3.10.0` to `>=3.32.0` so the bundled `libflutter.so` is built with
+  16 KB alignment. Older Flutter versions are no longer supported.
+
 ## [0.0.5] - 2025-12-14
 ### Added
 - **Quality Presets** - New `RenderQuality` enum with 6 predefined quality levels (thumbnail, low, medium, high, print, ultra)
