@@ -23,7 +23,7 @@ dependencies:
 
   # Updated to latest stable
   file_picker: ^10.3.7
-  pdf_image_renderer: ^1.0.1
+  pdf_image_renderer: ^2.0.0
 
 dev_dependencies:
   flutter_test:
